@@ -1,6 +1,6 @@
 services:
   nginx:
-    image: nginx:alpine
+    image: nginx:latest
     container_name: nginx
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
@@ -8,11 +8,29 @@ services:
       - lab
     ports:
       - "80:80"
+      - "443:443"
     depends_on:
       - jupyterhub
+      - mlflow
       #- ollama
       #- chat
     restart: unless-stopped
+
+  mlflow:
+      container_name: mlflow
+      image: ghcr.io/mlflow/mlflow
+      command: >
+        mlflow server 
+        --backend-store-uri file:///mlflow 
+        --default-artifact-root /mlflow/artifacts
+        --host 0.0.0.0 
+        --port 5000
+      volumes:
+        - mlflow-data:/mlflow
+      networks:
+        - lab
+
+     
 
   jupyterhub:
     build:
@@ -29,52 +47,22 @@ services:
 
     networks:
       - lab
-    expose:
-      - "8000"
+    #expose:
+    #  - "8000"
     restart: unless-stopped
     environment:
-      # This username will be a JupyterHub admin
+      JUPYTERHUB_BASE_URL: /jupyterhub
       JUPYTERHUB_ADMIN: admin
-      # All containers will join this network
       DOCKER_NETWORK_NAME: lab
-      # JupyterHub will spawn this Notebook image for users
-      DOCKER_NOTEBOOK_IMAGE:  quay.io/jupyter/pytorch-notebook:cuda12-python-3.12
-    user: root
-
-#   ollama:
-#     image: ollama/ollama
-#     container_name: ollama
-#     networks:
-#       - lab
-#     expose:
-#       - "11434"
-#     volumes:
-#       - ollama_data:/home/ollama
-#     deploy:
-#       resources:
-#         reservations:
-#           devices:
-#             - capabilities: [gpu]
-#     runtime: nvidia
-#     restart: unless-stopped
-
-#   chat:
-#     image: ghcr.io/open-webui/open-webui:main
-#     container_name: chat
-#     environment:
-#       - OLLAMA_API_BASE_URL=http://ollama:11434
-#       - WEBUI_BASE_URL=/chat/
-#     networks:
-#       - lab
-#     expose:
-#       - "8080"
-#     depends_on:
-#       - ollama
-#     restart: unless-stopped
-
-# volumes:
-#   ollama_data:
+      DOCKER_NOTEBOOK_IMAGE:  quay.io/jupyter/pytorch-notebook:cuda12-python-3.13
+    command: >
+      jupyterhub --JupyterHub.base_url='/jupyterhub'
+    #user: root
 
 networks:
   lab:
     name: lab
+
+volumes:
+  mlflow-data:
+  jupyterhub_data:
